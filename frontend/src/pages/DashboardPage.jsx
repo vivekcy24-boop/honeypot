@@ -1,149 +1,174 @@
 import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Shield, Zap, Cpu, Terminal, AlertTriangle, Radio, Activity, Lock, Eye, Globe } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { Cpu, Target, Radio, FileCode } from 'lucide-react';
 
-const GodTierHUD = () => {
-  const [entropy, setEntropy] = useState(0.95);
+const EntropyDashboardFinal = () => {
   const [isBot, setIsBot] = useState(false);
-  const [hits, setHits] = useState(0);
-  const [logs, setLogs] = useState(["[CORE] NEURAL LINK STABLE", "[CORE] AI DEFENSE ACTIVE"]);
-  const [trustScore, setTrustScore] = useState(100);
+  const [view, setView] = useState('DASHBOARD');
+  const [trust, setTrust] = useState(98.4);
+  const [waveData, setWaveData] = useState(Array(20).fill(30));
 
-  const speak = (text) => {
-    const speech = new SpeechSynthesisUtterance(text);
-    speech.rate = 0.85; speech.pitch = 0.7;
-    window.speechSynthesis.speak(speech);
+  // 🔊 Alarm Sound Function
+  const playAlarm = () => {
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const oscillator = audioCtx.createOscillator();
+    const gainNode = audioCtx.createGain();
+
+    oscillator.type = 'sawtooth'; 
+    oscillator.frequency.setValueAtTime(440, audioCtx.currentTime); // Base pitch
+    oscillator.frequency.exponentialRampToValueAtTime(880, audioCtx.currentTime + 0.5); // Siren effect
+    
+    gainNode.gain.setValueAtTime(0.1, audioCtx.currentTime);
+    gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 1);
+
+    oscillator.connect(gainNode);
+    gainNode.connect(audioCtx.destination);
+
+    oscillator.start();
+    oscillator.stop(audioCtx.currentTime + 1);
   };
 
-  const addLog = (msg) => {
-    setLogs(prev => [`${msg}`, ...prev].slice(0, 12));
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setWaveData(prev => {
+        const next = [...prev.slice(1)];
+        const newVal = isBot ? (Math.random() * 10 + 5) : (Math.random() * 50 + 20);
+        return [...next, newVal];
+      });
+    }, 100);
+    return () => clearInterval(interval);
+  }, [isBot]);
+
+  const triggerAttack = async () => {
+    try {
+      const res = await fetch('http://localhost:8000/status?is_bot=true');
+      const data = await res.json();
+      
+      setIsBot(true);
+      setTrust(data.trust_index || 4.2);
+      
+      // 1. Play Alarm Sound
+      playAlarm();
+      
+      // 2. Voice Command Alert
+      const msg = new SpeechSynthesisUtterance("Critical Alert. Bot activity detected. Deploying shadow sandbox.");
+      msg.rate = 0.9; // Thoda slow aur robotic sound ke liye
+      msg.pitch = 0.8;
+      window.speechSynthesis.speak(msg);
+
+    } catch (e) { alert("Backend offline!"); }
   };
 
-  const executeHoneypot = () => {
-    setIsBot(true);
-    setEntropy(0.012);
-    setTrustScore(4.2);
-    setHits(prev => prev + 1);
-    addLog("CRITICAL: BIOMETRIC MISMATCH");
-    addLog("ACTION: REDIRECTING TO SHADOW VAULT");
-    speak("Infiltration detected. Deploying autonomous deception protocol.");
-    fetch('http://127.0.0.1:8000/api/admin/config-backup');
-  };
-
-  const handleInput = () => {
-    if (!isBot) {
-      setTrustScore(95 + Math.random() * 5);
-      setEntropy(0.85 + Math.random() * 0.1);
-    }
-  };
+  const themeColor = isBot ? '#ff1f1f' : '#00e5ff';
 
   return (
-    <div style={{ backgroundColor: '#020408', color: '#00f2ff', height: '100vh', width: '100vw', overflow: 'hidden', fontFamily: 'monospace' }}>
+    <div style={{ backgroundColor: '#02040a', color: themeColor, height: '100vh', width: '100vw', padding: '15px', fontFamily: 'monospace', overflow: 'hidden', boxSizing: 'border-box' }}>
       
-      <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06))', zIndex: 10, backgroundSize: '100% 2px, 3px 100%', pointerEvents: 'none' }} />
+      <header style={{ display: 'flex', justifyContent: 'space-between', border: `1px solid ${themeColor}44`, padding: '10px 20px', marginBottom: '15px', alignItems: 'center' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <Cpu size={18} />
+          <span style={{ fontWeight: 'bold', letterSpacing: '2px' }}>ENTROPY_PRIME :: {isBot ? 'THREAT_DETECTED' : 'SECURE'}</span>
+        </div>
+        <div style={{ display: 'flex', gap: '20px', fontSize: '10px', alignItems: 'center' }}>
+          <span style={{ display: 'flex', alignItems: 'center', gap: '5px' }}><Radio size={12} /> MONITORING_ACTIVE</span>
+          {isBot && (
+            <button onClick={() => setView(view === 'DASHBOARD' ? 'ATTACKER' : 'DASHBOARD')} style={{ background: themeColor, color: '#000', border: 'none', padding: '4px 10px', cursor: 'pointer', fontWeight: 'bold' }}>
+              {view === 'DASHBOARD' ? 'VIEW ATTACKER' : 'VIEW DASHBOARD'}
+            </button>
+          )}
+        </div>
+      </header>
 
-      <AnimatePresence>
-        {isBot && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: [0, 0.2, 0] }} transition={{ repeat: Infinity, duration: 0.1 }} style={{ position: 'absolute', inset: 0, backgroundColor: '#ff0033', zIndex: 5, pointerEvents: 'none' }} />
-        )}
-      </AnimatePresence>
-
-      <div style={{ position: 'relative', zIndex: 20, height: '100%', padding: '25px', display: 'grid', gridTemplateRows: 'auto 1fr auto', gap: '20px' }}>
+      <main style={{ display: 'grid', gridTemplateColumns: '280px 1fr 300px', gap: '15px', height: 'calc(100% - 80px)' }}>
         
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', border: '1px solid #00f2ff44', background: 'rgba(0, 242, 255, 0.03)', padding: '15px 30px', backdropFilter: 'blur(10px)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
-            <motion.div animate={{ rotate: 360 }} transition={{ repeat: Infinity, duration: 20, ease: "linear" }}><Cpu size={30} /></motion.div>
-            <h1 style={{ margin: 0, fontSize: '22px', letterSpacing: '8px', fontWeight: '900', textShadow: '0 0 15px #00f2ff' }}>ENTROPY PRIME</h1>
-          </div>
-          <div style={{ display: 'flex', gap: '50px', fontSize: '12px' }}>
-            <HUDStat label="TRUST_INDEX" value={`${trustScore.toFixed(1)}%`} color={isBot ? "#ff0033" : "#00f2ff"} />
-            <HUDStat label="THREAT_LEVEL" value={isBot ? "CRITICAL" : "MINIMAL"} color={isBot ? "#ff0033" : "#00f2ff"} />
-            <HUDStat label="INTERCEPTIONS" value={hits} />
-          </div>
-        </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr 1fr', gap: '20px' }}>
-          
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-            <HUDPanel title="BIOMETRIC WAVE">
-               <div style={{ height: '120px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                 <motion.div animate={{ scale: [1, 1.2, 1], opacity: [0.3, 0.7, 0.3] }} transition={{ repeat: Infinity, duration: 2 }} style={{ width: '80px', height: '80px', border: '2px solid #00f2ff', borderRadius: '50%', boxShadow: '0 0 20px #00f2ff' }} />
-                 <div style={{ position: 'absolute', color: '#00f2ff', fontSize: '10px' }}>SCANNING...</div>
-               </div>
-               <div style={{ fontSize: '10px', marginTop: '10px' }}>
-                 {'>'} JITTER: 0.004ms<br/>
-                 {'>'} FLOW: SYNCHRONIZED
-               </div>
-            </HUDPanel>
-            <HUDPanel title="GLOBAL THREAT RADAR">
-               <div style={{ position: 'relative', width: '150px', height: '150px', margin: '0 auto', border: '1px solid #00f2ff22', borderRadius: '50%' }}>
-                  <motion.div animate={{ rotate: 360 }} transition={{ repeat: Infinity, duration: 3, ease: "linear" }} style={{ position: 'absolute', top: 0, left: '50%', width: '1px', height: '50%', background: 'linear-gradient(to top, #00f2ff, transparent)', originY: 'bottom' }} />
-                  {isBot && <motion.div animate={{ scale: [1, 2, 1], opacity: [1, 0, 1] }} transition={{ repeat: Infinity }} style={{ position: 'absolute', top: '30%', left: '40%', width: '8px', height: '8px', background: '#ff0033', borderRadius: '50%' }} />}
-               </div>
-            </HUDPanel>
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-            <HUDPanel title="NEURAL BUFFER INTERFACE" style={{ flex: 1 }}>
-              <textarea 
-                onChange={handleInput}
-                placeholder="EXECUTE SYSTEM VERIFICATION..."
-                style={{ width: '100%', height: '70%', background: 'transparent', border: 'none', color: '#fff', fontSize: '24px', outline: 'none', resize: 'none', padding: '15px' }}
-              />
-              <div style={{ display: 'flex', gap: '15px' }}>
-                <button onClick={executeHoneypot} style={{ flex: 1, background: '#ff003322', color: '#ff0033', border: '1px solid #ff0033', padding: '15px', cursor: 'pointer', fontWeight: 'bold' }}>INJECT BOT ATTACK</button>
-                <button onClick={() => window.location.reload()} style={{ background: '#00f2ff11', border: '1px solid #00f2ff', color: '#00f2ff', padding: '0 25px', cursor: 'pointer' }}>REBOOT</button>
-              </div>
-            </HUDPanel>
-
-            <AnimatePresence>
-              {isBot && (
-                <motion.div initial={{ y: 50, opacity: 0 }} animate={{ y: 0, opacity: 1 }} style={{ background: '#ff003311', border: '1px solid #ff0033', padding: '20px', borderRadius: '2px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', color: '#ff0033', fontSize: '14px', fontWeight: 'bold' }}>
-                    <AlertTriangle size={20} /> DECEPTION PROTOCOL: ACTIVE
-                  </div>
-                  <pre style={{ fontSize: '11px', color: '#00f2ff', marginTop: '15px', background: '#000', padding: '10px' }}>
-                    {JSON.stringify({ status: "REDIRECTED", target: "SHADOW_B", token: "NX_8821_ROOT" }, null, 2)}
-                  </pre>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-
-          <HUDPanel title="SYSTEM_TERMINAL">
-            <div style={{ fontSize: '11px', color: '#00f2ff', height: '400px', overflowY: 'hidden', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              {logs.map((log, i) => (
-                <div key={i} style={{ borderLeft: `2px solid ${log.includes('CRITICAL') ? '#ff0033' : '#00f2ff'}`, paddingLeft: '10px' }}>
-                  {'>'} {log}
-                </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
+          <Panel title="BEHAVIORAL WAVEFORM">
+            <div style={{ display: 'flex', alignItems: 'flex-end', gap: '3px', height: '80px' }}>
+              {waveData.map((h, i) => (
+                <motion.div key={i} animate={{ height: `${h}%` }} style={{ flex: 1, background: themeColor, opacity: 0.8 }} />
               ))}
-              <motion.div animate={{ opacity: [0, 1] }} transition={{ repeat: Infinity }} style={{ width: '8px', height: '15px', background: '#00f2ff' }} />
             </div>
-          </HUDPanel>
+          </Panel>
+
+          <Panel title="THREAT RADAR">
+            <div style={{ height: '140px', border: `1px solid ${themeColor}22`, borderRadius: '50%', position: 'relative', display: 'flex', justifyContent: 'center', alignItems: 'center', overflow: 'hidden' }}>
+              <motion.div animate={{ rotate: 360 }} transition={{ repeat: Infinity, duration: 3, ease: "linear" }} style={{ position: 'absolute', width: '100%', height: '1px', background: `linear-gradient(90deg, transparent, ${themeColor})` }} />
+              <Target size={24} style={{ opacity: 0.4 }} />
+            </div>
+          </Panel>
+
+          <Panel title="TRUST CORE">
+            <div style={{ textAlign: 'center' }}>
+              <h1 style={{ fontSize: '48px', margin: '0' }}>{trust}%</h1>
+              <div style={{ fontSize: '9px', opacity: 0.6 }}>AI CONFIDENCE SCORE</div>
+            </div>
+          </Panel>
         </div>
 
-        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px', color: '#00f2ff66', borderTop: '1px solid #00f2ff22', paddingTop: '15px' }}>
-          <div>ENCRYPTION: AES-512-RSA</div>
-          <div>CORE_LOAD: 14.2%</div>
-          <div>BEHAVIORAL_DNA: VERIFIED</div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
+          {view === 'DASHBOARD' ? (
+            <>
+              <Panel title="NEURAL BUFFER" style={{ flex: 1 }}>
+                <textarea 
+                  placeholder="System Monitoring: Type to check behavior..."
+                  style={{ width: '100%', height: '80%', background: 'transparent', border: 'none', color: '#fff', fontSize: '18px', outline: 'none', resize: 'none', fontFamily: 'monospace' }}
+                />
+                {!isBot && (
+                  <button onClick={triggerAttack} style={{ width: '100%', padding: '15px', border: `1px solid #ff1f1f`, background: '#ff1f1f11', color: '#ff1f1f', cursor: 'pointer', fontWeight: 'bold' }}>
+                    INJECT BOT ATTACK
+                  </button>
+                )}
+              </Panel>
+              <Panel title="API INSPECTOR (LIVE)">
+                <pre style={{ fontSize: '11px', margin: 0 }}>
+                  {`{\n  "status": "${isBot ? 'ANOMALY' : 'PASS'}",\n  "confidence": ${trust/100}\n}`}
+                </pre>
+              </Panel>
+            </>
+          ) : (
+            <Panel title="ATTACKER_POV (TRAPPED)" style={{ flex: 1, background: '#000', color: '#00ff41' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #00ff4133' }}>
+                <span>[!] CONNECTION: STABLE</span>
+                <span style={{ color: '#ff1f1f' }}>TRAPPED_IN_SANDBOX</span>
+              </div>
+              <div style={{ marginTop: '20px' }}>
+                <p>root@shadow-vault:~# ls -la</p>
+                <p style={{ opacity: 0.8 }}><FileCode size={14} /> admin_pass.db (124kb)</p>
+                <motion.div animate={{ opacity: [0, 1] }} transition={{ repeat: Infinity }} style={{ width: '10px', height: '18px', background: '#00ff41' }} />
+              </div>
+            </Panel>
+          )}
         </div>
-      </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
+          <Panel title="QUANTUM TERMINAL" style={{ height: '200px' }}>
+            <div style={{ fontSize: '11px' }}>
+              <div>[SYS] NEURAL LINK ESTABLISHED</div>
+              {isBot && <div style={{ color: '#ff1f1f' }}>[!] ALERT: HONEYPOT_REDIRECT_SUCCESS</div>}
+            </div>
+          </Panel>
+          <Panel title="METHODOLOGY">
+            <div style={{ fontSize: '10px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <div style={{ padding: '8px', border: `1px solid ${themeColor}22` }}>1. INPUT ANALYSIS</div>
+              <motion.div 
+                animate={isBot ? { backgroundColor: '#ff1f1f', color: '#fff', boxShadow: "0 0 10px #ff1f1f" } : {}}
+                style={{ padding: '8px', border: `1px solid ${isBot ? '#ff1f1f' : themeColor + '22'}` }}>
+                2. HONEYPOT TRIGGER {isBot && "[ACTIVE]"}
+              </motion.div>
+            </div>
+          </Panel>
+        </div>
+
+      </main>
     </div>
   );
 };
 
-const HUDPanel = ({ title, children, style }) => (
-  <div style={{ background: 'rgba(0, 10, 20, 0.9)', border: '1px solid #00f2ff22', padding: '20px', position: 'relative', overflow: 'hidden', ...style }}>
-    <div style={{ fontSize: '9px', color: '#00f2ff', opacity: 0.5, marginBottom: '15px', letterSpacing: '2px', borderBottom: '1px solid #00f2ff22', paddingBottom: '5px' }}>// {title}</div>
+const Panel = ({ title, children, style }) => (
+  <div style={{ border: '1px solid rgba(255,255,255,0.1)', padding: '15px', background: 'rgba(255,255,255,0.02)', position: 'relative', ...style }}>
+    <div style={{ fontSize: '8px', opacity: 0.5, marginBottom: '10px' }}>// {title}</div>
     {children}
   </div>
 );
 
-const HUDStat = ({ label, value, color = "#00f2ff" }) => (
-  <div style={{ textAlign: 'right' }}>
-    <div style={{ fontSize: '9px', color: '#00f2ff66', letterSpacing: '1px' }}>{label}</div>
-    <div style={{ fontSize: '16px', fontWeight: '900', color, textShadow: `0 0 10px ${color}` }}>{value}</div>
-  </div>
-);
-
-export default GodTierHUD;
+export default EntropyDashboardFinal;
